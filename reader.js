@@ -79,6 +79,9 @@ export function parseFeed(xml) {
 
 const keyOf = (feed) => feed.name + ' ' + feed.region;
 
+// BBC sends tiny thumbnails but serves the same picture larger at a different address.
+const sharper = (url) => url.replace('/ace/standard/240/', '/ace/standard/800/');
+
 function toStory(item, feed) {
   const title = item.title;
   if (!title || !/^https?:\/\//i.test(item.link) || !item.date) return null;
@@ -95,7 +98,7 @@ function toStory(item, feed) {
   return {
     title,
     link: item.link,
-    image: item.image,
+    image: sharper(item.image),
     summary,
     source: feed.name,
     feed: keyOf(feed),
