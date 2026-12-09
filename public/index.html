@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daily Digest</title>
+<meta name="theme-color" content="#ffece4">
+<script>
+// Applied before the page draws, so there is no flash of the wrong colours.
+const deviceDark = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const choice = localStorage.getItem('theme');
+  const dark = choice === 'dark' || (choice !== 'light' && deviceDark.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#28141f' : '#ffece4';
+}
+applyTheme();
+deviceDark.addEventListener('change', applyTheme);
+</script>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: linear-gradient(160deg, #ffe0c7 0%, #fbdcea 45%, #ded5ff 100%);
+    --bar: rgba(255, 236, 228, .82);
+    --card: rgba(255, 255, 255, .78);
+    --text: #22123a; --muted: #55446f; --line: rgba(109, 40, 217, .16);
+    --accent: #6d28d9; --deal: #9a3412;
+    --grad: linear-gradient(120deg, #c2410c, #7c3aed);
+    --sea: #efe9ff; --land: #c9bfdf; --shadow: 0 6px 20px rgba(86, 40, 130, .12);
+  }
+  :root[data-theme="dark"] .tile.thumb { background: linear-gradient(135deg, #5b2a14, #4c1d4f 50%, #31246b); color: #fbeeff; }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: linear-gradient(160deg, #33180f 0%, #25122f 48%, #140f35 100%);
+    --bar: rgba(40, 20, 35, .82);
+    --card: rgba(255, 255, 255, .08);
+    --text: #f8f3ff; --muted: #cdc0e4; --line: rgba(216, 190, 255, .16);
+    --accent: #c4a5ff; --deal: #fdba74;
+    --sea: #1b1438; --land: #4a3f68; --shadow: 0 6px 20px rgba(0, 0, 0, .35);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--text); font: 16px/1.4 ui-rounded, -apple-system, "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  /* A fixed layer keeps the gradient still while scrolling, including on iPhone. */
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--bg); }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--bar); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); padding: calc(env(safe-area-inset-top) + 12px) 14px 10px; }
+  .top { display: flex; align-items: center; gap: 8px; }
+  h1 { flex: 1; margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+  button { font: inherit; font-size: 14px; font-weight: 600; min-height: 40px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); color: var(--text); padding: 6px 14px; cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--grad); border-color: transparent; color: #fff; }
+  button:disabled { opacity: .6; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #globe { display: flex; align-items: center; gap: 6px; }
+  #globe svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+  #refresh { width: 40px; padding: 0; font-size: 18px; }
+  .info { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 12px; margin: 4px 0 10px; }
+  #theme { margin-left: auto; min-height: 28px; padding: 2px 10px; font-size: 12px; }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { flex: 1 0 auto; white-space: nowrap; padding-left: 12px; padding-right: 12px; font-size: 13px; }
+  /* pan-y leaves up and down scrolling to the browser and sideways swipes to us. */
+  main { padding: 12px 14px calc(env(safe-area-inset-bottom) + 28px); min-height: 75vh; touch-action: pan-y; overflow-x: hidden; }
+  .from-right { animation: from-right .22s ease-out; }
+  .from-left { animation: from-left .22s ease-out; }
+  @keyframes from-right { from { opacity: 0; transform: translateX(40px); } }
+  @keyframes from-left { from { opacity: 0; transform: translateX(-40px); } }
+
+  .card { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); padding: 10px; margin-bottom: 10px; color: inherit; text-decoration: none; overflow-wrap: anywhere; -webkit-tap-highlight-color: transparent; transition: transform .2s, border-color .2s; }
+  .head { display: flex; align-items: center; gap: 12px; }
+  .thumb { flex: none; width: 64px; height: 64px; border-radius: 12px; object-fit: cover; display: grid; place-items: center; }
+  /* Shown when a story has no photo. */
+  .tile { align-content: center; justify-items: center; gap: 4px; padding: 4px; text-align: center; line-height: 1.15; overflow: hidden; background: linear-gradient(135deg, #fed7aa, #fbcfe8 50%, #ddd6fe); color: #3b1769; }
+  .tile svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .tile b { font-size: 15px; font-weight: 700; }
+  .tile small { display: none; font-size: 13px; font-weight: 500; }
+  .title { font-weight: 550; font-size: 15px; line-height: 1.38; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  /* Collapsed to zero height until the card is hovered, focused or tapped. */
+  .more { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows .25s ease, opacity .2s, visibility .25s; }
+  .more > div { overflow: hidden; min-height: 0; }
+  .preview { margin: 10px 2px 0; font-size: 14px; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .source { display: flex; justify-content: space-between; gap: 8px; margin: 8px 2px 0; font-size: 12px; color: var(--muted); }
+  .source b { color: var(--accent); white-space: nowrap; }
+  .card.open, .card:focus-visible { border-color: var(--accent); }
+  .card.open .more, .card:focus-visible .more { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
+  .card.open .title { -webkit-line-clamp: unset; }
+  @media (hover: hover) {
+    .card:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .card:hover .more { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
+  }
+  @media (prefers-reduced-motion: reduce) { .card, .more { transition: none; } .from-right, .from-left { animation: none; } }
+  .section { margin: 4px 4px 10px; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  #list > * + .section { margin-top: 22px; }
+  .reports { display: block; margin: -4px 0 12px auto; min-height: 30px; padding: 3px 12px; font-size: 12px; color: var(--accent); }
+  .card.top + .reports { margin-top: -8px; }
+  .card.top { padding: 0; overflow: hidden; margin-bottom: 14px; border-radius: 22px; }
+  .card.top .head { display: block; }
+  .card.top .thumb { display: grid; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 0; }
+  .card.top .tile { aspect-ratio: 5 / 2; gap: 8px; }
+  .card.top .tile svg { width: 46px; height: 46px; }
+  .card.top .tile b { font-size: 38px; }
+  .card.top .tile small { display: block; }
+  .card.top .text { padding: 14px 16px 18px; }
+  .card.top .title { font-size: 18px; font-weight: 600; line-height: 1.38; }
+  .card.top .more > div > * { margin-left: 14px; margin-right: 14px; }
+  .card.top .source { padding-bottom: 14px; }
+  .text { min-width: 0; }
+  .tag { font-size: 11px; font-weight: 600; color: var(--accent); margin-top: 6px; }
+  #sentinel { height: 1px; }
+  .item { display: block; margin: 0 0 8px 14px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--card); border-radius: 0 12px 12px 0; color: inherit; text-decoration: none; font-size: 14px; overflow-wrap: anywhere; }
+  .item small { display: block; color: var(--muted); font-size: 12px; }
+  .empty { color: var(--muted); text-align: center; padding: 40px 0; }
+  .hint { text-align: center; color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+  @media (hover: hover) { .hint { display: none; } }
+
+  dialog { width: min(680px, calc(100vw - 20px)); border: 1px solid var(--line); border-radius: 22px; padding: 14px; color: var(--text); background: Canvas; box-shadow: var(--shadow); }
+  dialog::backdrop { background: rgba(25, 10, 45, .55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+  .sheet-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .sheet-top h2 { margin: 0; font-size: 17px; }
+  #map { display: block; width: 100%; height: auto; border-radius: 14px; background: var(--sea); cursor: pointer; touch-action: manipulation; }
+  #map .land { fill: var(--land); }
+  #map .country { stroke: #fff; stroke-width: .8; transition: filter .15s, opacity .15s; }
+  #map .us { fill: #8b5cf6; }
+  #map .in { fill: #f97316; }
+  #map .country:hover { filter: brightness(1.18); }
+  #map.picked .country:not(.selected) { opacity: .45; }
+  #map text { fill: var(--text); font-size: 28px; font-weight: 800; pointer-events: none; }
+  .choices { display: flex; gap: 8px; margin-top: 10px; }
+  .choices button { flex: 1; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <h1>Daily Digest</h1>
+      <button id="globe" aria-haspopup="dialog" title="Choose region">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z"/></svg>
+        <span id="where">World</span>
+      </button>
+      <button id="refresh" aria-label="Refresh" title="Refresh">↻</button>
+    </div>
+    <div class="info">
+      <span id="status" role="status">Loading…</span>
+      <button id="theme" title="Change colour theme"></button>
+    </div>
+    <div class="tabs" id="categories"></div>
+  </div>
+</header>
+<main><div class="wrap">
+  <p class="hint">Swipe to change section · tap to preview, tap again to read</p>
+  <div id="list"></div>
+  <div id="sentinel"></div>
+</div></main>
+
+<dialog id="sheet" aria-labelledby="sheet-title">
+  <div class="sheet-top">
+    <h2 id="sheet-title">Pick a region</h2>
+    <button id="close" aria-label="Close map">✕</button>
+  </div>
+  <svg id="map" viewBox="0 16 720 280" role="group" aria-label="World map. Tap India or the US, or anywhere else for world news."></svg>
+  <div class="choices" id="regions"></div>
+</dialog>
+
+<!-- config -->
+<script>
+// Set only on the published GitHub site, where there is no app to call.
+const STATIC = window.STATIC;
+const CATEGORIES = [['all', 'All'], ['general', 'News'], ['politics', 'Politics'], ['sports', 'Sports'], ['entertainment', 'Entertainment']];
+const LABELS = Object.fromEntries(CATEGORIES);
+const TOP = 3;
+const PAGE = 10;
+const MIN_FRESH = 8; // below this many, a section reaches further back
+const REGIONS = [['all', 'World'], ['IN', 'India'], ['US', 'US']];
+const NAMES = { IN: 'India', US: 'US', WORLD: 'World' };
+const $ = (id) => document.getElementById(id);
+
+function saved(key, options, fallback) {
+  const value = localStorage.getItem(key);
+  return options.some(([id]) => id === value) ? value : fallback;
+}
+let category = saved('digest-tab', CATEGORIES, 'all');
+let region = saved('digest-region', REGIONS, 'all');
+let news = null;
+let note = '';
+let openLink = ''; // the card that stays expanded after a tap
+let pointer = 'mouse';
+let shown = PAGE; // how many stories are listed under the top ones
+let rest = [];
+const openEvents = new Set(); // events whose other reports are showing
+
+function ago(iso) {
+  const minutes = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)}h ago`;
+  return `${Math.floor(minutes / 1440)}d ago`;
+}
+
+// Text is always set with textContent, so a feed cannot inject HTML into the page.
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function buttons(container, options, current, pick) {
+  container.replaceChildren(...options.map(([id, label]) => {
+    const button = el('button', '', label);
+    button.setAttribute('aria-pressed', String(id === current));
+    button.onclick = () => pick(id);
+    return button;
+  }));
+}
+
+function pickCategory(id) {
+  localStorage.setItem('digest-tab', category = id);
+  shown = PAGE;
+  render();
+  window.scrollTo(0, 0);
+}
+
+function pickRegion(id) {
+  localStorage.setItem('digest-region', region = id);
+  shown = PAGE;
+  $('sheet').close();
+  render();
+  window.scrollTo(0, 0);
+}
+
+// Line drawings used when a story has no photo.
+const ICONS = {
+  general: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z',
+  politics: 'M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18',
+  sports: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 13v4M8 20h8M10 17h4',
+  entertainment: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.200 9.500l6.100-.9z',
+};
+
+function placeholder(story) {
+  const tile = el('span', 'thumb tile');
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', ICONS[story.category] || ICONS.general);
+  svg.append(path);
+  tile.append(svg, el('small', '', story.source));
+  return tile;
+}
+
+// The feed's picture, or a placeholder that says something about the story.
+function thumbnail(story) {
+  if (!/^https:\/\//i.test(story.image || '')) return placeholder(story);
+  const img = el('img', 'thumb');
+  img.alt = '';
+  img.loading = 'lazy';
+  img.referrerPolicy = 'no-referrer';
+  img.onerror = () => img.replaceWith(placeholder(story));
+  img.src = story.image;
+  return img;
+}
+
+// Uses the AI score where there is one. Older news counts for less; a photo counts a little extra.
+function rank(story) {
+  const hours = (Date.now() - Date.parse(story.date)) / 3600000;
+  return (story.ai?.importance ?? 5) - hours / 12 + (story.image ? 0.5 : 0);
+}
+
+// Last 48 hours (72 on Mondays). A section with too few stories widens to 5 days
+// and shows the date on the older ones. Nothing older than 5 days is shown.
+function inWindow(stories) {
+  const freshHours = new Date().getDay() === 1 ? 72 : 48;
+  const age = (s) => (Date.now() - Date.parse(s.date)) / 3600000;
+  const picked = new Set();
+  for (const [id] of CATEGORIES.slice(1)) {
+    const section = stories.filter((s) => s.category === id && age(s) <= 120);
+    const fresh = section.filter((s) => age(s) <= freshHours);
+    fresh.forEach((s) => picked.add(s));
+    if (fresh.length < MIN_FRESH) section.forEach((s) => picked.add(s));
+  }
+  return stories.filter((s) => picked.has(s)).map((s) => {
+    const when = new Date(s.date);
+    const older = age(s) > freshHours;
+    return { ...s, stamp: older ? `[${when.toLocaleString('en-US', { month: 'short' })}/${when.getDate()}]` : '' };
+  });
+}
+
+function toCard(story, top) {
+  const card = el('a', ['card', top ? 'top' : '', story.link === openLink ? 'open' : ''].join(' ').trim());
+  card.href = story.link;
+  card.target = '_blank';
+  card.rel = 'noopener noreferrer';
+
+  const head = el('div', 'head');
+  const words = el('div', 'text');
+  words.append(el('div', 'title', story.stamp ? `${story.title} ${story.stamp}` : story.title));
+  if (category === 'all') words.append(el('div', 'tag', LABELS[story.category]));
+  head.append(thumbnail(story), words);
+
+  const inner = el('div', '');
+  const ai = story.ai;
+  const preview = ai?.summary ? `AI: ${ai.summary}` : story.summary;
+  if (preview) inner.append(el('div', 'preview', preview));
+  const source = el('div', 'source');
+  source.append(el('span', '', `${story.source} · ${NAMES[story.region] || story.region} · ${ago(story.date)}`), el('b', '', 'Read ↗'));
+  inner.append(source);
+  const more = el('div', 'more');
+  more.append(inner);
+  card.append(head, more);
+
+  card.addEventListener('pointerdown', (event) => { pointer = event.pointerType; });
+  card.addEventListener('click', (event) => {
+    // Mouse clicks and the Enter key open the story. A finger tap expands it first.
+    if (event.detail === 0 || pointer === 'mouse' || card.classList.contains('open')) return;
+    event.preventDefault();
+    document.querySelectorAll('.card.open').forEach((other) => other.classList.remove('open'));
+    card.classList.add('open');
+    openLink = story.link;
+  });
+  return card;
+}
+
+// Stories about the same event become one entry. It leads with the one that
+// scores highest; the rest are listed under it.
+function onePerEvent(stories) {
+  const groups = new Map();
+  for (const s of stories) {
+    const key = s.event || s.link;
+    groups.set(key, [...(groups.get(key) || []), s]);
+  }
+  return [...groups.values()].map((group) => {
+    const [lead, ...others] = [...group].sort((a, b) => rank(b) - rank(a));
+    return { ...lead, others };
+  }).sort((a, b) => b.date.localeCompare(a.date));
+}
+
+// A card, plus a button for the other reports when there are any.
+function toEntry(story, top) {
+  const card = toCard(story, top);
+  if (!story.others?.length) return card;
+  const box = el('div', '');
+  const key = story.event;
+  const count = story.others.length;
+  const button = el('button', 'reports');
+  const list = el('div', '');
+  const show = () => {
+    const open = openEvents.has(key);
+    button.textContent = open ? 'Hide other reports ▴' : `+${count} more ${count === 1 ? 'report' : 'reports'} ▾`;
+    button.setAttribute('aria-expanded', String(open));
+    list.replaceChildren(...(open ? story.others.map((other) => {
+      const item = el('a', 'item');
+      if (/^https?:\/\//i.test(other.link)) item.href = other.link;
+      item.target = '_blank';
+      item.rel = 'noopener noreferrer';
+      item.append(el('span', '', other.title), el('small', '', `${other.source} · ${ago(other.date)}`));
+      return item;
+    }) : []));
+  };
+  button.onclick = () => {
+    if (!openEvents.delete(key)) openEvents.add(key);
+    show();
+  };
+  show();
+  box.append(card, button, list);
+  return box;
+}
+
+// The top stories. Each event is already one entry, so none repeats.
+const pickTop = (stories) => [...stories].sort((a, b) => rank(b) - rank(a)).slice(0, TOP);
+
+function render() {
+  buttons($('categories'), CATEGORIES, category, pickCategory);
+  const tabs = $('categories');
+  const on = tabs.querySelector('[aria-pressed="true"]');
+  if (on) tabs.scrollLeft = on.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2;
+  buttons($('regions'), REGIONS, region, pickRegion);
+  $('where').textContent = REGIONS.find(([id]) => id === region)[1];
+  $('map').classList.toggle('picked', region !== 'all');
+  document.querySelectorAll('#map .country').forEach((c) => c.classList.toggle('selected', c.dataset.region === region));
+  if (!news) return;
+
+  const status = [news.updatedAt ? `Updated ${ago(news.updatedAt)}` : 'Not updated yet'];
+  if (news.failed.length) status.push(`${news.failed.length} of ${news.feedCount} sources unavailable`);
+  if (news.aiError) status.push('AI summaries unavailable');
+  if (note) status.push(note);
+  $('status').textContent = status.join(' · ');
+
+  const stories = inWindow(onePerEvent(news.stories.filter((s) => !s.hidden && (region === 'all' || s.region === region))))
+    .filter((s) => category === 'all' || s.category === category);
+  if (!stories.length) {
+    rest = [];
+    $('list').replaceChildren(el('div', 'empty', 'No stories here yet.'));
+    return;
+  }
+  const top = pickTop(stories);
+  rest = stories.filter((s) => !top.includes(s)); // newest first
+  $('list').replaceChildren(el('h2', 'section', 'Top stories'), ...top.map((s) => toEntry(s, true)));
+  if (rest.length) $('list').append(el('h2', 'section', 'More stories'), ...rest.slice(0, shown).map((s) => toEntry(s)));
+}
+
+// Adds the next batch as the bottom of the list comes into view.
+function showMore() {
+  if (shown >= rest.length || $('sentinel').getBoundingClientRect().top > window.innerHeight + 300) return;
+  $('list').append(...rest.slice(shown, shown + PAGE).map((s) => toEntry(s)));
+  shown += PAGE;
+}
+
+/* ---------- Map ---------- */
+// Simplified shapes as longitude,latitude pairs. Decorative, not exact borders.
+const LAND = [
+  '-168,66 -156,71 -125,70 -95,72 -80,73 -62,60 -56,52 -65,45 -75,35 -81,25 -90,29 -97,26 -97,21 -87,21 -83,9 -78,8 -85,11 -105,20 -115,30 -124,40 -125,49 -135,57 -152,59 -165,55 -158,59',
+  '-55,60 -42,60 -20,70 -18,81 -40,83 -68,77 -55,70',
+  '-78,8 -60,10 -50,0 -35,-6 -40,-22 -55,-35 -65,-42 -68,-55 -75,-50 -71,-30 -70,-18 -81,-5',
+  '-17,15 -10,30 -6,36 10,37 32,31 43,12 51,12 40,-4 40,-15 33,-29 20,-35 12,-18 9,4 -8,5',
+  '-10,37 -9,43 -2,44 -5,48 8,54 5,59 15,69 30,71 70,73 110,77 140,73 180,69 180,64 160,60 156,51 142,54 140,48 129,35 122,40 122,30 108,18 105,9 100,13 103,1 98,8 97,17 88,22 77,8 72,20 67,25 57,25 58,22 52,13 43,13 35,28 36,36 27,37 23,40 19,40 13,45 16,38 8,44 3,43',
+  '114,-22 122,-18 131,-12 142,-11 146,-19 153,-28 150,-37 141,-38 131,-32 115,-34',
+  '-5,50 1,51 -2,56 -5,58 -6,54', '130,31 141,36 142,45 135,35', '44,-25 50,-15 47,-13 43,-17', '95,5 106,-6 120,-9 117,0 109,1',
+];
+const US = [
+  '-124.7,48.4 -95,49 -89,48 -82,45 -83,42 -79,43 -75,45 -67,47 -67,45 -70,42 -74,40 -76,35 -81,31 -80,25 -82,28 -84,30 -90,29 -97,26 -101,30 -106,32 -111,31 -117,32.5 -122,37 -124,40',
+  '-168,66 -156,71 -141,70 -141,60 -152,59 -165,55 -158,59',
+];
+// Follows India's official outline, including all of Jammu & Kashmir and Ladakh.
+const INDIA = [
+  '68.2,23.7 71,24.5 70,28 73.9,29.9 75,32.5 74,34 73,36 75,37 78,35.5 80.3,35.5 79,32.5 78.7,31.5 81,30.2 80,28.8 84,27.3 88,26.5 88.1,27.9 88.9,27.3 89,26.7 92,26.8 92,27.8 94,29.3 97,28.2 95,26.5 94,24 92.5,22 91.5,23 92,25 89.8,25.3 88.5,26.3 88,25 89,22 87,21.5 82,17 80,15.5 80.2,13 79.8,10.3 77.5,8 76,10 74,14.5 73,19 72.5,21 70,20.8 68.8,22.2',
+];
+
+function drawMap() {
+  const svg = $('map');
+  const node = (tag) => document.createElementNS('http://www.w3.org/2000/svg', tag);
+  const shape = (points, className, area) => {
+    const polygon = node('polygon');
+    polygon.setAttribute('points', points.split(' ').map((pair) => {
+      const [lon, lat] = pair.split(',').map(Number);
+      return `${(lon + 180) * 2},${(90 - lat) * 2}`;
+    }).join(' '));
+    polygon.setAttribute('class', className);
+    if (area) polygon.dataset.region = area;
+    svg.append(polygon);
+  };
+  const label = (words, x, y) => {
+    const text = node('text');
+    text.setAttribute('x', x);
+    text.setAttribute('y', y);
+    text.setAttribute('text-anchor', 'middle');
+    text.textContent = words;
+    svg.append(text);
+  };
+  LAND.forEach((p) => shape(p, 'land'));
+  US.forEach((p) => shape(p, 'country us', 'US'));
+  INDIA.forEach((p) => shape(p, 'country in', 'IN'));
+  label('US', 168, 158);
+  label('India', 518, 196);
+  // India or the US filters to that country; anywhere else on the map shows the world.
+  svg.addEventListener('click', (event) => pickRegion(event.target.dataset.region || 'all'));
+}
+
+async function load(url, options) {
+  const response = await fetch(url, options);
+  if (!response.ok) throw new Error(response.status);
+  news = await response.json();
+}
+
+async function update(manual) {
+  note = '';
+  try {
+    if (STATIC) {
+      $('refresh').disabled = manual;
+      await load(`news.json?t=${Date.now()}`);
+    } else if (manual) {
+      $('refresh').disabled = true;
+      $('status').textContent = 'Fetching the latest news…';
+      await load('/api/refresh', { method: 'POST' });
+      if (news.skipped) note = 'just refreshed, try again shortly';
+    } else {
+      await load('/api/news');
+    }
+  } catch {
+    note = STATIC ? 'Cannot load the news. Check your connection.' : 'Cannot reach the app. Is it still running?';
+    $('status').textContent = note;
+  }
+  $('refresh').disabled = false;
+  render();
+}
+
+// Auto follows the phone's setting; Light and Dark override it.
+const THEMES = { auto: '◐ Auto', light: '☀ Light', dark: '☾ Dark' };
+const themeChoice = () => (localStorage.getItem('theme') in THEMES ? localStorage.getItem('theme') : 'auto');
+const showTheme = () => {
+  $('theme').textContent = THEMES[themeChoice()];
+  $('theme').setAttribute('aria-label', `Colour theme: ${themeChoice()}. Tap to change.`);
+};
+$('theme').onclick = () => {
+  const order = Object.keys(THEMES);
+  localStorage.setItem('theme', order[(order.indexOf(themeChoice()) + 1) % order.length]);
+  applyTheme();
+  showTheme();
+};
+showTheme();
+$('globe').onclick = () => $('sheet').showModal();
+$('close').onclick = () => $('sheet').close();
+// A tap on the dimmed area around the map closes it.
+$('sheet').addEventListener('click', (event) => { if (event.target === $('sheet')) $('sheet').close(); });
+$('refresh').onclick = () => update(true);
+// Pick up the hourly refresh while the page stays open, and when you return to it.
+setInterval(() => update(false), 5 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { applyTheme(); update(false); } });
+// Swipe left for the next section, right for the previous one.
+let start = null;
+const main = document.querySelector('main');
+main.addEventListener('touchstart', (event) => {
+  start = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+}, { passive: true });
+main.addEventListener('touchend', (event) => {
+  if (!start) return;
+  const dx = event.changedTouches[0].clientX - start.x;
+  const dy = event.changedTouches[0].clientY - start.y;
+  start = null;
+  // Ignore taps, short drags and mostly vertical movement.
+  if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  const next = CATEGORIES[CATEGORIES.findIndex(([id]) => id === category) + (dx < 0 ? 1 : -1)];
+  if (!next) return;
+  pickCategory(next[0]);
+  const list = $('list');
+  list.classList.remove('from-right', 'from-left');
+  void list.offsetWidth; // restarts the animation
+  list.classList.add(dx < 0 ? 'from-right' : 'from-left');
+}, { passive: true });
+
+window.addEventListener('scroll', showMore, { passive: true });
+drawMap();
+render();
+update(false);
+</script>
+</body>
+</html>
